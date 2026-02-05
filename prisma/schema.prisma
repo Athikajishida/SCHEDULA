@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Patient {
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(255)
+  phone        String        @db.VarChar(20)
+  email        String        @unique @db.VarChar(255)
+  created_at   DateTime?     @default(now()) @map("created_at") @db.Timestamp(6)
+  appointments Appointment[]
+
+  @@map("patients")
+}
+
+model Doctor {
+  id             Int           @id @default(autoincrement())
+  name           String        @db.VarChar(255)
+  specialization String        @db.VarChar(255)
+  experience     Int
+  created_at     DateTime?     @default(now()) @map("created_at") @db.Timestamp(6)
+  appointments   Appointment[]
+  slots          DoctorSlot[]
+
+  @@map("doctors")
+}
+
+model AppointmentStatus {
+  id           Int           @id @default(autoincrement())
+  status_name  String        @unique @map("status_name") @db.VarChar(50)
+  appointments Appointment[]
+
+  @@map("appointment_status")
+}
+
+model DoctorSlot {
+  id                                                                Int                  @id @default(autoincrement())
+  doctor_id                                                         Int                  @map("doctor_id")
+  slot_date                                                         DateTime             @map("slot_date") @db.Date
+  start_time                                                        DateTime             @map("start_time") @db.Time(6)
+  end_time                                                          DateTime             @map("end_time") @db.Time(6)
+  is_available                                                      Boolean?             @default(true) @map("is_available")
+  appointment_history_appointment_history_new_slot_idTodoctor_slots AppointmentHistory[] @relation("appointment_history_new_slot_idTodoctor_slots")
+  appointment_history_appointment_history_old_slot_idTodoctor_slots AppointmentHistory[] @relation("appointment_history_old_slot_idTodoctor_slots")
+  appointments                                                      Appointment[]
+  doctor                                                            Doctor               @relation(fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([doctor_id, slot_date, start_time])
+  @@map("doctor_slots")
+}
+
+model Appointment {
+  id         Int                  @id @default(autoincrement())
+  patient_id Int                  @map("patient_id")
+  doctor_id  Int                  @map("doctor_id")
+  slot_id    Int                  @map("slot_id")
+  status_id  Int                  @map("status_id")
+  created_at DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  history    AppointmentHistory[]
+  doctor     Doctor               @relation(fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  patient    Patient              @relation(fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  slot       DoctorSlot           @relation(fields: [slot_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  status     AppointmentStatus    @relation(fields: [status_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("appointments")
+}
+
+model AppointmentHistory {
+  id                                                         Int         @id @default(autoincrement())
+  appointment_id                                             Int         @map("appointment_id")
+  old_slot_id                                                Int?        @map("old_slot_id")
+  new_slot_id                                                Int?        @map("new_slot_id")
+  action_type                                                String      @map("action_type") @db.VarChar(50)
+  action_by                                                  String      @map("action_by") @db.VarChar(255)
+  action_time                                                DateTime?   @default(now()) @map("action_time") @db.Timestamp(6)
+  appointment                                                Appointment @relation(fields: [appointment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  doctor_slots_appointment_history_new_slot_idTodoctor_slots DoctorSlot? @relation("appointment_history_new_slot_idTodoctor_slots", fields: [new_slot_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  doctor_slots_appointment_history_old_slot_idTodoctor_slots DoctorSlot? @relation("appointment_history_old_slot_idTodoctor_slots", fields: [old_slot_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("appointment_history")
+}
